@@ -4,10 +4,10 @@
 
 ## 复现
 
-需要支持 AVX2 和 FMA 的 x86-64 CPU、GCC 及 OpenMP、Python 3.9 以上版本。上游对照另需 Git。代码直接用 Python 标准库调度，无需 pip 包。测试环境为 Windows 10、MSYS2 UCRT64 GCC 16.2.0、Python 3.13.9。Linux 可使用带 libgomp 的 g++。运行前把编译器的 bin 目录放到 PATH，确认 g++ --version 可用。进入本仓库根目录。
+需要支持 AVX2 和 FMA 的 x86-64 CPU、GCC 及 OpenMP、Python 3.9 以上版本。上游对照另需 Git。代码直接用 Python 标准库调度，无需 pip 包。测试环境为 Windows 10、MSYS2 UCRT64 GCC 16.2.0、Python 3.13.9。Linux 可使用带 libgomp 的 g++。运行前把编译器的 bin 目录放到 PATH，确认 g++ --version 可用。进入本仓库根目录。Windows 也可双击 demo.cmd 做离线快速演示。
 
 ~~~sh
-# 不联网，运行 525 个正确性对比、10 组小规模输入和双线程配置的冒烟测试
+# 不联网，运行 525 个正确性对比、10 组小规模输入和1 与 6 线程两档的冒烟测试
 python run.py --quick
 # 正式实验，下载两个已固定哈希的公开矩阵，另外对照原版 HPCG
 python run.py --hpcg
