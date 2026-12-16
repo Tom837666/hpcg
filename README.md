@@ -2,12 +2,28 @@
 
 本项目从零实现双精度 CSR 矩阵向量乘法 y = Ax。目标是回答两个问题。按行分配工作何时会拖慢线程？相邻行结构相同，能否把 AVX2 的四个通道用在四个输出行上？
 
-## 复现
+## 课程验收入口
+
+[完整离线复现分支](https://github.com/Tom837666/spmv-core/tree/course/hpcg) · [分支运行说明](https://github.com/Tom837666/spmv-core/blob/course/hpcg/COURSE.md) · [报告与原始数据](https://github.com/Tom837666/spmv-materials) · [公开 HPCG 测试 PR #87](https://github.com/hpcg-benchmark/hpcg/pull/87)
+
+**需要完整复现时，建议克隆 course/hpcg。** 该私有分支保留上游和独立实现的历史，包含固定版本的参考源码与两份原始输入矩阵。首次克隆后可离线完成正式实验。当前 main 保留从零实现的独立工程，双击 demo.cmd 可以离线快测。
+
+~~~sh
+git clone --branch course/hpcg --single-branch https://github.com/Tom837666/spmv-core.git spmv-review
+cd spmv-review
+python course-spmv/run.py --quick
+python course-spmv/explain.py
+python course-spmv/run.py --hpcg
+~~~
+
+分别得到 525 组数值核验、100 个快测配置与 300 条快测计时，60 个执行计划，以及 305 个正式配置和 6,100 条正式计时。使用资料仓库中的“现场演示.cmd”时，快测还加入 HPCG 参考算子，得到 102 个配置与 306 条计时。
+
+## 当前 main 分支的复现方法
 
 需要支持 AVX2 和 FMA 的 x86-64 CPU、GCC 及 OpenMP、Python 3.9 以上版本。上游对照另需 Git。代码直接用 Python 标准库调度，无需 pip 包。测试环境为 Windows 10、MSYS2 UCRT64 GCC 16.2.0、Python 3.13.9。Linux 可使用带 libgomp 的 g++。运行前把编译器的 bin 目录放到 PATH，确认 g++ --version 可用。进入本仓库根目录。Windows 也可双击 demo.cmd 做离线快速演示。
 
 ~~~sh
-# 不联网，运行 525 个正确性对比、10 组小规模输入和1 与 6 线程两档的冒烟测试
+# 不联网，运行 525 个正确性对比、10 组小规模输入和 1 与 6 线程两档的冒烟测试
 python run.py --quick
 # 正式实验，下载两个已固定哈希的公开矩阵，另外对照原版 HPCG
 python run.py --hpcg
@@ -34,8 +50,8 @@ python run.py
 - rows 是同线程等行标量基线。nnz 通过 CSR 行指针对累计非零元目标做二分定位。每行始终由一个线程写回。
 - avx2 按行使用四通道 gather 和 FMA。nnz_avx2 在此基础上按非零元分区。零至三个尾部元素用标量处理。
 - adaptive 计算等行分区中最大非零元数与均值之比 ρ。ρ > 1.15 则改用非零元分区，平均行长至少 16 才启用行内向量化。阈值是启发式选择。
-- 自适应方法还对 67 处相邻行采样。至少 34 处相符则检查全部相邻行。只有系数逐项一致且对应列号逐项加一，才把同一分区内连续至少 4 行合并。每个 AVX2 通道产生一个输出，连续加载向量元素，免去水平归约。边界及尾行回退标量。计划只可在矩阵结构、值及线程数不变时复用。
-- hpcg 仅对 64³ 网格的 27 点模板调用[原版 ComputeSPMV_ref](https://github.com/hpcg-benchmark/hpcg/blob/114602d458d1034faa52b71e4c15aba9b3a17698/src/ComputeSPMV_ref.cpp)。矩阵值和列号与自写内核共享，独立构造行指针视图，保留 OpenMP，禁用 MPI。这里只测单个算子，不代表完整 HPCG 排名或官方成绩。上游代码使用 [BSD-3-Clause](https://github.com/hpcg-benchmark/hpcg/blob/114602d458d1034faa52b71e4c15aba9b3a17698/LICENSE)，按版本拉取，未将其源码复制到本项目。
+- 自适应方法还对 67 处相邻行采样。至少 34 处相符则检查全部相邻行。只有系数逐项一致且对应列号逐项加一，才把同一分区内连续至少 4 行合并。每个 AVX2 通道产生一个输出，连续加载向量元素，免去水平归约。未匹配的边界行及尾行回退标量。计划只可在矩阵结构、值及线程数不变时复用。
+- hpcg 仅对 64³ 网格的 27 点模板调用[原版 ComputeSPMV_ref](https://github.com/hpcg-benchmark/hpcg/blob/114602d458d1034faa52b71e4c15aba9b3a17698/src/ComputeSPMV_ref.cpp)。矩阵值和列号与自写内核共享，独立构造行指针视图，保留 OpenMP，禁用 MPI。这里只测单个算子，不代表完整 HPCG 排名或官方成绩。上游代码使用 [BSD-3-Clause](https://github.com/hpcg-benchmark/hpcg/blob/114602d458d1034faa52b71e4c15aba9b3a17698/LICENSE)，按版本拉取，当前 main 分支不含上游源码。
 
 ### 实验设计与指标
 
