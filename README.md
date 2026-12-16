@@ -1,3 +1,17 @@
+# SpMV / CSR · 课程验收分支
+
+[复现步骤与版本](COURSE.md) · [优化内核](course-spmv/src/kernels.hpp) · [输入与许可](course-spmv/MATRICES.md) · [报告和数据](https://github.com/Tom837666/spmv-materials) · [上游 PR #87](https://github.com/hpcg-benchmark/hpcg/pull/87)
+
+在本分支的仓库根目录执行以下命令。首次克隆后可离线运行。需要 Git、Python 3.9+、支持 OpenMP 的 g++ 及带 AVX2 和 FMA 的 CPU。
+
+~~~sh
+python course-spmv/run.py --quick
+python course-spmv/explain.py
+python course-spmv/run.py --hpcg
+~~~
+
+## 原始 HPCG 项目说明
+
 ########################################################
 # High Performance Conjugate Gradient Benchmark (HPCG) #
 ########################################################

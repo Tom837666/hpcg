@@ -2,7 +2,13 @@
 
 两份输入均来自 [SuiteSparse Matrix Collection](https://sparse.tamu.edu/about)。本次获取时间为 2026 年 12 月 16 日。数据集条目提供矩阵 ID 和年份，下文用 SHA-256 标定实际使用的文件版本。原始矩阵及其文件头原样保留。
 
-## 获取与校验
+本分支已附两份未经改动的 Matrix Market 文件，见 [inputs](inputs)。在本分支的仓库根目录可以离线核对。
+
+~~~sh
+python course-spmv/scripts/fetch_matrices.py course-spmv/inputs --verify-only
+~~~
+
+## 重新获取与校验
 
 在 `fetch_matrices.py` 所在目录运行。示例中可将 `data` 换成其他目标目录。脚本仅使用 Python 3 标准库。
 
