@@ -40,5 +40,20 @@ int main() {
         }
         check(a);
     }
-    std::cout << "PASS: 32 matrices x 3 thread counts x 5 kernels = 480 comparisons\n";
+    check(stencil(16));
+    auto shifted=stencil(20);
+    if (plan(shifted,6,Method::adaptive).runs.empty()) throw std::runtime_error("missing shared rows");
+    for (int r=0;r<shifted.rows;r+=17) shifted.val[shifted.ptr[r]] += .125;
+    check(shifted); // near-identical runs require exact rechecking
+    Matrix stripes{43,53,{0},{},{}};
+    for (int i=0;i<43;++i) {
+        for (int j: {0,1,5,9}) {
+            stripes.col.push_back(i+j);
+            stripes.val.push_back(j-1.25);
+        }
+        stripes.ptr.push_back(int(stripes.col.size()));
+    }
+    stripes.col[stripes.ptr[20]+2] += 1;
+    check(stripes);
+    std::cout << "PASS: 35 matrices x 3 thread counts x 5 kernels = 525 comparisons\n";
 }
