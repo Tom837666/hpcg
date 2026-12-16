@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.mtx -text
+*.gz -text
+*.cmd text eol=crlf
