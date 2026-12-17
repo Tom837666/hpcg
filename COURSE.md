@@ -9,16 +9,29 @@
 ~~~sh
 git clone --single-branch -b course/spmv https://github.com/Tom837666/hpcg.git spmv-review
 cd spmv-review
+python course-spmv/preflight.py
 python course-spmv/check.py
 python course-spmv/run.py --hpcg
 ~~~
 
 | 操作 | 应得到的结果 |
 |---|---|
+| preflight.py | 核对上游源码与两个输入的 SHA-256，检查 CPU 指令集和五档实际线程数 |
 | check.py | 525 组内核对照，102 个小规模配置、306 条计时，60 个正式规模的执行计划，矩阵与扩展测试及 Python 回归 |
 | run.py --hpcg | 哈希和误差核验通过，305 个配置、6,100 条计时与 35 组校准 |
 
-两步依次执行。结果保存在 course-spmv/runs 的新目录。若只需执行计划，在根目录运行 python course-spmv/explain.py --data course-spmv/inputs。未指定 --data 时只检查 50 个合成输入计划。正式测量按相同输入、线程数和轮次比较时间中位数，避免后台任务干扰。
+按顺序执行各步。结果保存在 course-spmv/runs 的新目录。若只需执行计划，在根目录运行 python course-spmv/explain.py --data course-spmv/inputs。未指定 --data 时只检查 50 个合成输入计划。正式测量按相同输入、线程数和轮次比较时间中位数，避免后台任务干扰。
+
+## 环境检查失败时
+
+| 现象 | 排查方法 |
+|---|---|
+| 找不到编译器或链接失败 | 确认 g++ --version 可运行，必要时把环境变量 CXX 设为编译器可执行文件的完整路径。Windows 使用 MSYS2 UCRT64 工具链及静态 OpenMP 运行库。 |
+| AVX2 或 FMA 不可用 | 检查物理机或虚拟机可见的指令集。用支持这两种指令的机器跑 C++。仅核对归档结果时，资料仓库的 [Python 核验脚本](https://github.com/Tom837666/spmv-materials/blob/main/tools/verify_course.py) 无需这些指令。 |
+| 线程数小于请求值 | 查看 OpenMP 运行时的 OMP_THREAD_LIMIT 和任务配额。逻辑核不足 12 个时，即使能创建 12 个线程也可能发生超额订阅。 |
+| 源码树或输入哈希不符 | 在保留当前目录的前提下，另行克隆上面指定的课程分支复查。不要将不同输入的计时混入同一组。 |
+
+[环境检查](course-spmv/preflight.py) 以基础指令集临时编译探测程序，仅读取原始输入，不下载文件，不更改系统设置。
 
 ## 代码边界与历史
 

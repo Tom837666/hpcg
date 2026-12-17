@@ -5,11 +5,12 @@
 当前分支为 **course/spmv**。课程代码在 [course-spmv](course-spmv)，原版 HPCG 的 [src](src) 仅作对照。请在本分支根目录运行。第一条做离线回归，第二条独立进行完整测量。
 
 ~~~sh
+python course-spmv/preflight.py
 python course-spmv/check.py
 python course-spmv/run.py --hpcg
 ~~~
 
-环境为 x86-64、AVX2、FMA、Git、Python 3.9+ 和支持 OpenMP 的 g++。若只想快速检查数值和运行路径，可用 python course-spmv/run.py --quick --hpcg。
+第一条命令检查环境与输入，第二条运行回归测试，第三条开始计时。环境为 x86-64、AVX2、FMA、Git、Python 3.9+ 和支持 OpenMP 的 g++。若只想快速检查数值和运行路径，可用 python course-spmv/run.py --quick --hpcg。
 
 ## 原始 HPCG 项目说明
 
