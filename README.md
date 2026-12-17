@@ -33,6 +33,16 @@ python run.py
 
 默认写到 runs 下的时间戳目录，旧数据不会被覆盖。可用 --out 指定一个尚不存在的结果目录。指定 --data 可复用已下载的 .mtx 或 .tar.gz。每次正式实验会验证数据哈希。启用 --hpcg 时需要访问 GitHub，后续复用 build/hpcg 下的干净副本。运行时请保持机器空闲，避免同时启动多个基准测试。在非 12 线程平台上，最后一组可能超额订阅。
 
+## 自选矩阵与输入向量
+
+可直接计算本地 Matrix Market 矩阵的 y = Ax，保存实际输出向量，比较等行、按非零元分配、两种 AVX2 方案、自适应和拆行方法。下面的三阶样例应在 product.csv 中得到 2、10、8。省略向量时使用主实验的初始化公式。支持中文和含空格的文件路径。
+
+~~~sh
+python experiments/benchmark_matrix.py examples/three.mtx --vector examples/three-x.txt --threads 1
+~~~
+
+[手算过程、通用输入和结果字段](experiments/MATRIX.md) · [支持的 Matrix Market 格式](MATRICES.md#自备坐标文件)
+
 ## 直接查看每个线程的工作量
 
 在 main 根目录执行以下命令。第一条只生成 9 种合成矩阵与 64³ 网格，按 1、2、4、6、12 个线程输出 50 个执行计划。无需联网或准备输入文件。第二条额外读取已下载的两份 SuiteSparse 原始 .mtx，按 [MATRICES.md](MATRICES.md) 校验 SHA-256 后输出 60 个计划。已有同名 CSV 会保留。
