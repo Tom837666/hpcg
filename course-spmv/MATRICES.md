@@ -2,13 +2,9 @@
 
 两份输入均来自 [SuiteSparse Matrix Collection](https://sparse.tamu.edu/about)。本次获取时间为 2026 年 12 月 16 日。数据集条目提供矩阵 ID 和年份，下文用 SHA-256 标定实际使用的文件版本。原始矩阵及其文件头原样保留。
 
-本分支已附两份未经改动的 Matrix Market 文件，见 [inputs](inputs)。在本分支的仓库根目录可以离线核对。
+## 获取与校验
 
-~~~sh
-python course-spmv/scripts/fetch_matrices.py course-spmv/inputs --verify-only
-~~~
-
-## 重新获取与校验
+课程分支的 inputs 目录已保留两份原文件。在 course-spmv 下执行 `python scripts/fetch_matrices.py inputs --verify-only` 即可离线验证。下面是需要单独获取原文件时的用法。
 
 在 `fetch_matrices.py` 所在目录运行。示例中可将 `data` 换成其他目标目录。脚本仅使用 Python 3 标准库。
 
@@ -45,6 +41,33 @@ fe5fff38616d06744afb1c49ab1600aacf6a0160afb3960c30fb335750d42ec8  email-EuAll.ta
 两份文件采用 Matrix Market 坐标格式 `general`，从 1 开始编号，按列排列。读入时行列下标各减 1，按行统计非零元并计算前缀和，再按行填入 CSR 的列索引和值数组。宏观经济模型保留实数值。邮件图为 `pattern` 类型，每个坐标取权重 1.0，保留方向和空行。两份输入均不做对称扩展。上述操作在内存中完成，不改写原始文件。
 
 使用 6 个连续等行分区并将余数分配给前几个分区时，宏观经济矩阵最重分区的非零元数约为均值的 1.001 倍，邮件图约为 2.469 倍。这个比值刻画分区负载差异，不能直接作为实测加速比。邮件图有 930 个非零元的行，使用单字节保存行长会溢出，须使用更宽的索引类型或 CSR 行指针差值。
+
+## 自备坐标文件
+
+读取器支持 `%%MatrixMarket matrix coordinate`，数据类型可选 `real`、`integer` 或 `pattern`。实数必须有限，整数按有符号 64 位解析后转换为双精度，超过 53 位有效位的整数可能发生舍入。坐标从 1 开始，允许空行。重复坐标按输入顺序保留，乘法时每项都会参与累加。
+
+- `general` 按原方向读取，可以是矩形。
+- `symmetric` 要求方阵且只存主对角线和下三角，遵循 [NIST Matrix Market 坐标格式](https://math.nist.gov/MatrixMarket/formats.html)。读入时每个非对角项另写一个镜像项，对角线只写一次。头部计数是文件记录数，CSR 工作量按展开后的项数计算，最大为 2,147,483,647。
+- 上三角对称输入、复数、反对称、厄米和稠密数组格式暂不支持。无效记录会报告输入名和行号。
+
+例如下面的三条文件记录会产生五个 CSR 项。输入向量为 (1, 2, 3) 时，输出为 (2, 10, 8)。
+
+~~~text
+%%MatrixMarket matrix coordinate real symmetric
+3 3 3
+1 1 6
+2 1 -2
+3 2 4
+~~~
+
+在course-spmv 目录可离线运行格式与生成器测试。若已备好上面的两份原始矩阵，可再用最后一条命令复测。路径 `inputs` 相对course-spmv 目录。
+
+~~~sh
+python -c "from pathlib import Path; Path('build').mkdir(exist_ok=True)"
+g++ -O2 -std=c++17 tests/matrix_test.cpp -o build/matrix_test
+./build/matrix_test
+./build/matrix_test inputs
+~~~
 
 ## 许可与引用
 

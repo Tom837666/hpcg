@@ -1,14 +1,15 @@
-# SpMV / CSR · 课程验收分支
+# 题目 19　SpMV / CSR · 单机多线程与向量化
 
-[复现步骤与版本](COURSE.md) · [优化内核](course-spmv/src/kernels.hpp) · [输入与许可](course-spmv/MATRICES.md) · [报告和数据](https://github.com/Tom837666/spmv-materials) · [上游 PR #87](https://github.com/hpcg-benchmark/hpcg/pull/87)
+[复现与历史](COURSE.md) · [优化内核](course-spmv/src/kernels.hpp) · [实验报告和数据](https://github.com/Tom837666/spmv-materials) · [6 条内部 PR](https://github.com/Tom837666/spmv-core/pulls?q=is%3Apr+is%3Amerged) · [上游测试 PR #87](https://github.com/hpcg-benchmark/hpcg/pull/87)
 
-在本分支的仓库根目录执行以下命令。首次克隆后可离线运行。需要 Git、Python 3.9+、支持 OpenMP 的 g++ 及带 AVX2 和 FMA 的 CPU。
+当前分支为 **course/spmv**。课程代码在 [course-spmv](course-spmv)，原版 HPCG 的 [src](src) 仅作对照。请在本分支根目录运行。第一条做离线回归，第二条独立进行完整测量。
 
 ~~~sh
-python course-spmv/run.py --quick
-python course-spmv/explain.py
+python course-spmv/check.py
 python course-spmv/run.py --hpcg
 ~~~
+
+环境为 x86-64、AVX2、FMA、Git、Python 3.9+ 和支持 OpenMP 的 g++。若只想快速检查数值和运行路径，可用 python course-spmv/run.py --quick --hpcg。
 
 ## 原始 HPCG 项目说明
 

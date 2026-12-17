@@ -33,8 +33,8 @@ struct Matrix {
 };
 
 namespace matrix_detail {
-// Accept arbitrary coordinate order, including column-major files. Reject
-// symmetric headers explicitly, since their missing half needs expansion.
+// Accept arbitrary coordinate order, including column-major files. For a
+// symmetric matrix each stored off-diagonal entry also contributes its mirror.
 inline Matrix read_mtx(std::istream& input, const std::string& source) {
     std::string line, banner, object, format, field, symmetry, extra;
     std::istringstream fields;
@@ -47,8 +47,10 @@ inline Matrix read_mtx(std::istream& input, const std::string& source) {
     fields.str(line);
     if (!(fields >> banner >> object >> format >> field >> symmetry) || (fields >> extra) ||
         banner != "%%MatrixMarket" || object != "matrix" || format != "coordinate" ||
-        (field != "real" && field != "integer" && field != "pattern") || symmetry != "general")
-        throw fail("expected a general real, integer or pattern coordinate matrix");
+        (field != "real" && field != "integer" && field != "pattern") ||
+        (symmetry != "general" && symmetry != "symmetric"))
+        throw fail("expected a general or symmetric real, integer or pattern coordinate matrix");
+    const bool mirror = symmetry == "symmetric";
 
     const auto next_line = [&]() {
         while (std::getline(input, line)) {
@@ -63,35 +65,66 @@ inline Matrix read_mtx(std::istream& input, const std::string& source) {
         return false;
     };
 
+    // Numeric extraction alone would interpret "1 2.5" as row 1, column 2,
+    // value 0.5. Require separators between independent numeric tokens.
+    const auto separator = [&]() {
+        const auto c = fields.peek();
+        return c == ' ' || c == '\t' || c == '\r';
+    };
+
     Matrix a;
     int nnz = 0;
-    if (!next_line() || !(fields >> a.rows >> a.cols >> nnz) || (fields >> extra) ||
+    if (!next_line() || !(fields >> a.rows) || !separator() || !(fields >> a.cols) ||
+        !separator() || !(fields >> nnz) || (fields >> extra) ||
         a.rows < 0 || a.cols < 0 || nnz < 0)
         throw fail("invalid matrix dimensions or entry count");
 
+    if (mirror && a.rows != a.cols)
+        throw fail("a symmetric matrix must be square");
+
     struct Entry { int row, col; double value; };
     std::vector<Entry> entries;
-    entries.reserve(nnz);
-    a.ptr.resize(static_cast<std::size_t>(a.rows) + 1, 0);
+    // Delay large allocations until the input actually supplies its records.
+    entries.reserve(std::min(nnz, 65536));
+    std::int64_t expanded = nnz;
     for (int p = 0; p < nnz; ++p) {
         Entry e{0, 0, 1.0};  // A pattern entry denotes a unit-weight edge.
-        if (!next_line() || !(fields >> e.row >> e.col) ||
-            (field != "pattern" && !(fields >> e.value)) || (fields >> extra) ||
-            e.row < 1 || e.row > a.rows || e.col < 1 || e.col > a.cols ||
-            !std::isfinite(e.value))
-            throw fail("missing or invalid 1-based matrix entry");
-        ++a.ptr[e.row]; // one-based row already indexes the next CSR offset
+        if (!next_line() || !(fields >> e.row) || !separator() || !(fields >> e.col) ||
+            e.row < 1 || e.row > a.rows || e.col < 1 || e.col > a.cols)
+            throw fail("missing or invalid 1-based coordinate");
+        if (field != "pattern" && !separator()) throw fail("expected a separate entry value");
+        if (field == "integer") {
+            std::int64_t value;
+            if (!(fields >> value)) throw fail("expected a signed 64-bit integer");
+            e.value = static_cast<double>(value);
+        } else if (field == "real" && (!(fields >> e.value) || !std::isfinite(e.value))) {
+            throw fail("expected a finite real value");
+        }
+        if (fields >> extra) throw fail("unexpected data after matrix entry");
+        if (mirror && e.row < e.col) throw fail("expected lower triangle for symmetric input");
+        if (mirror && e.row != e.col && ++expanded > std::numeric_limits<int>::max())
+            throw fail("expanded entry count exceeds CSR index range");
         entries.push_back(e);
     }
     if (next_line()) throw fail("more entries than declared");
-    std::partial_sum(a.ptr.begin(), a.ptr.end(), a.ptr.begin());
-    a.col.resize(nnz);
-    a.val.resize(nnz);
-    auto next = a.ptr;
+
+    a.ptr.assign(static_cast<std::size_t>(a.rows) + 1, 0);
     for (const auto& e : entries) {
-        const int p = next[e.row - 1]++;
-        a.col[p] = e.col - 1;
-        a.val[p] = e.value;
+        ++a.ptr[e.row];  // one-based row already indexes the next CSR offset
+        if (mirror && e.row != e.col) ++a.ptr[e.col];
+    }
+    std::partial_sum(a.ptr.begin(), a.ptr.end(), a.ptr.begin());
+    a.col.resize(a.ptr.back());
+    a.val.resize(a.ptr.back());
+    auto next = a.ptr;
+    const auto append = [&](int row, int col, double value) {
+        const int p = next[row - 1]++;
+        a.col[p] = col - 1;
+        a.val[p] = value;
+    };
+    for (const auto& e : entries) {
+        append(e.row, e.col, e.value);
+        if (mirror && e.row != e.col) append(e.col, e.row, e.value);
     }
     a.validate();
     return a;

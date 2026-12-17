@@ -1,6 +1,7 @@
 // Inspect the actual partition and vector lanes selected by kernels.hpp.
 // This is a separate executable. No instrumentation enters the timing loop.
 #include "kernels.hpp"
+#include <cstddef>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -20,12 +21,13 @@ struct Loads {
 };
 
 Loads loads(const Matrix& a, const Plan& p) {
+    require(p.threads>0 && p.cuts.size()==static_cast<std::size_t>(p.threads)+1, "partition count");
     require(p.cuts.front()==0 && p.cuts.back()==a.rows, "partition endpoints");
     int total = 0;
     Loads result;
     std::ostringstream sizes;
     for (int t=0; t<p.threads; ++t) {
-        require(p.cuts[t] <= p.cuts[t+1], "nonmonotone partition");
+        require(p.cuts[t] <= p.cuts[t+1] && p.cuts[t+1] <= a.rows, "invalid partition");
         int count = a.ptr[p.cuts[t+1]]-a.ptr[p.cuts[t]];
         result.maximum = std::max(count,result.maximum);
         total += count;
@@ -55,6 +57,7 @@ void inspect(const Matrix& a,const std::string& name) {
                 else ++scalar;
             }
         } else {
+            require(p.runs.size()==static_cast<std::size_t>(nt), "run list count");
             for (int t=0;t<nt;++t) {
                 int cursor=p.cuts[t];
                 for (const auto& r:p.runs[t]) {
@@ -86,7 +89,7 @@ void inspect(const Matrix& a,const std::string& name) {
 } // namespace
 
 int main(int argc,char** argv) try {
-    if (argc!=2) throw std::invalid_argument("usage: plan_stats <directory with both .mtx files>");
+    if (argc>2) throw std::invalid_argument("usage: plan_stats [matrix-directory]");
     std::cout << std::setprecision(12)
               << "matrix,threads,rows,nnz,equal_row_nnz,adaptive_nnz,initial_rho,adaptive_rho,"
                  "repartitioned,panel16_rows,panel4_rows,gather_rows,scalar_only_rows,shared_nnz\n";
@@ -94,8 +97,10 @@ int main(int argc,char** argv) try {
         for (std::string shape:{"uniform","shuffled","clustered"})
             inspect(synthetic(240000,k,shape),shape+"_"+std::to_string(k));
     inspect(stencil(64),"stencil27");
-    for (std::string m:{"mac_econ_fwd500","email-EuAll"})
-        inspect(load_mtx(std::string(argv[1])+"/"+m+".mtx"),m);
+    if (argc==2) {
+        for (std::string m:{"mac_econ_fwd500","email-EuAll"})
+            inspect(load_mtx(std::string(argv[1])+"/"+m+".mtx"),m);
+    }
     return 0;
 } catch (const std::exception& e) {
     std::cerr << "ERROR " << e.what() << '\n';

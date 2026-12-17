@@ -1,4 +1,4 @@
-"""Offline build, verification, measurement and summary for the course/hpcg branch."""
+"""Offline build, verification, measurement and summary for the course/spmv branch."""
 import argparse
 import json
 import os
@@ -32,7 +32,7 @@ def capture(*args):
 def check_reference():
     """Require the exact upstream src/ tree, including all reference headers."""
     if not (ROOT.parent / ".git").exists() or not shutil.which("git"):
-        raise RuntimeError("Run --hpcg in a Git clone of the course/hpcg branch.")
+        raise RuntimeError("Run --hpcg in a Git clone of the course/spmv branch.")
     git = ("git", "-C", ROOT.parent)
     if capture(*git, "rev-parse", "HEAD:src") != REFERENCE_TREE:
         raise RuntimeError("HPCG src/ differs from the pinned reference tree at " + REV)

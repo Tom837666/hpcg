@@ -1,51 +1,78 @@
-"""Evaluate the actual six-thread partition and the selected vector paths, without timing."""
-from datetime import datetime
-from pathlib import Path
+"""Inspect production-size SpMV plans offline, without collecting timings."""
 import argparse
 import csv
+from datetime import datetime
 import os
+from pathlib import Path
 import shutil
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent
+THREADS = (1, 2, 4, 6, 12)
+
+
+def inspect(data):
+    if data is not None:
+        # SHA-256 verification only. Never download or replace a missing input.
+        subprocess.run([sys.executable, "scripts/fetch_matrices.py", str(data), "--verify-only"],
+                       cwd=ROOT, check=True)
+    compiler = os.environ.get("CXX", "g++")
+    if not shutil.which(compiler):
+        raise RuntimeError("Add g++ with OpenMP to PATH or set CXX.")
+    build = ROOT / "build"
+    build.mkdir(exist_ok=True)
+    exe = build / ("plan_stats.exe" if os.name == "nt" else "plan_stats")
+    flags = ["-O3", "-std=c++17", "-march=native", "-fopenmp", "-Isrc"]
+    if os.name == "nt":
+        flags.append("-static")
+    subprocess.run([compiler, *flags, "src/plan_stats.cpp", "-o", exe.relative_to(ROOT)],
+                   cwd=ROOT, check=True)
+    # Relative filenames also work with narrow C++ streams under non-ASCII Windows paths.
+    cmd = [exe] if data is None else [exe, "."]
+    return subprocess.check_output(cmd, cwd=data or ROOT, text=True, encoding="ascii")
+
+
+def check_grid(text, real_inputs):
+    names = {f"{s}_{k}" for k in (4, 12, 24) for s in ("uniform", "shuffled", "clustered")}
+    names.add("stencil27")
+    if real_inputs:
+        names.update(("mac_econ_fwd500", "email-EuAll"))
+    expected = {(name, t) for name in names for t in THREADS}
+    rows = list(csv.DictReader(text.splitlines()))
+    seen = {(r["matrix"], int(r["threads"])) for r in rows}
+    if len(rows) != len(expected) or seen != expected:
+        raise ValueError("Incomplete, duplicate or unexpected plan rows")
+    return rows
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, help="a new CSV file (defaults to runs/plan-<time>.csv)")
+    parser.add_argument("--data", type=Path, help="include both original .mtx files from this directory")
+    parser.add_argument("--out", type=Path, help="new CSV path (default: runs/plan-<timestamp>.csv)")
     args = parser.parse_args()
-    out = (args.out or ROOT/"runs"/datetime.now().strftime("plan-%Y%m%d-%H%M%S-%f.csv")).resolve()
+    default = ROOT / "runs" / datetime.now().strftime("plan-%Y%m%d-%H%M%S-%f.csv")
+    out = (args.out or default).resolve()
     if out.exists():
-        parser.error("Refusing to overwrite " + str(out))
-    compiler = os.environ.get("CXX", "g++")
-    if not shutil.which(compiler):
-        parser.error("Put a C++17 g++ compiler with OpenMP on PATH or set CXX.")
-    subprocess.run([sys.executable, "scripts/fetch_matrices.py", "inputs", "--verify-only"],
-                   cwd=ROOT, check=True)
-    build = ROOT/"build"
-    build.mkdir(exist_ok=True)
-    exe = build/("plan_stats.exe" if os.name == "nt" else "plan_stats")
-    flags = ["-O3", "-std=c++17", "-fopenmp", "-march=native", "-Isrc"]
-    if os.name == "nt":
-        flags.append("-static")
-    subprocess.run([compiler, *flags, "src/plan_stats.cpp", "-o", exe.relative_to(ROOT)], cwd=ROOT, check=True)
-    result = subprocess.check_output([exe, "inputs"], cwd=ROOT).decode("ascii").replace("\r\n", "\n")
-    rows = list(csv.DictReader(result.splitlines()))
-    cases = {(r["matrix"],int(r["threads"])) for r in rows}
-    matrices = {r["matrix"] for r in rows}
-    if len(rows)!=60 or len(matrices)!=12 or cases!={(m,t) for m in matrices for t in (1,2,4,6,12)}:
-        raise ValueError("Missing or duplicate plan rows")
+        parser.error(f"Refusing to overwrite {out}")
+    data = args.data.resolve() if args.data else None
+    if data is not None and not data.is_dir():
+        parser.error(f"Expected a directory with both .mtx files: {data}")
+    try:
+        text = inspect(data)
+        rows = check_grid(text, data is not None)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with out.open("x", encoding="ascii", newline="") as stream:
+            stream.write(text)
+    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
+        parser.error(str(exc))
     print("Matrix             initial -> adaptive rho   panel rows / total rows (6 threads)")
     for r in rows:
         if r["threads"] == "6":
             shared = int(r["panel16_rows"]) + int(r["panel4_rows"])
             print(f'{r["matrix"]:<18} {float(r["initial_rho"]):7.3f} -> {float(r["adaptive_rho"]):6.3f}'
                   f'         {shared:6d} / {r["rows"]}')
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with out.open("x", encoding="utf8", newline="") as stream:
-        stream.write(result)
-    print("PASS: 60 plans. CSV:", out)
+    print(f"PASS: {len(rows)} plans. CSV: {out}")
 
 
 if __name__ == "__main__":
