@@ -40,6 +40,33 @@ fe5fff38616d06744afb1c49ab1600aacf6a0160afb3960c30fb335750d42ec8  email-EuAll.ta
 
 使用 6 个连续等行分区并将余数分配给前几个分区时，宏观经济矩阵最重分区的非零元数约为均值的 1.001 倍，邮件图约为 2.469 倍。这个比值刻画分区负载差异，不能直接作为实测加速比。邮件图有 930 个非零元的行，使用单字节保存行长会溢出，须使用更宽的索引类型或 CSR 行指针差值。
 
+## 自备坐标文件
+
+读取器支持 `%%MatrixMarket matrix coordinate`，数据类型可选 `real`、`integer` 或 `pattern`。实数必须有限，整数按有符号 64 位解析后转换为双精度，超过 53 位有效位的整数可能发生舍入。坐标从 1 开始，允许空行。重复坐标按输入顺序保留，乘法时每项都会参与累加。
+
+- `general` 按原方向读取，可以是矩形。
+- `symmetric` 要求方阵且只存主对角线和下三角，遵循 [NIST Matrix Market 坐标格式](https://math.nist.gov/MatrixMarket/formats.html)。读入时每个非对角项另写一个镜像项，对角线只写一次。头部计数是文件记录数，CSR 工作量按展开后的项数计算，最大为 2,147,483,647。
+- 上三角对称输入、复数、反对称、厄米和稠密数组格式暂不支持。无效记录会报告输入名和行号。
+
+例如下面的三条文件记录会产生五个 CSR 项。输入向量为 (1, 2, 3) 时，输出为 (2, 10, 8)。
+
+~~~text
+%%MatrixMarket matrix coordinate real symmetric
+3 3 3
+1 1 6
+2 1 -2
+3 2 4
+~~~
+
+在仓库根目录可离线运行格式与生成器测试。若已备好上面的两份原始矩阵，可再用最后一条命令复测。路径 `data` 相对仓库根目录。
+
+~~~sh
+python -c "from pathlib import Path; Path('build').mkdir(exist_ok=True)"
+g++ -O2 -std=c++17 tests/matrix_test.cpp -o build/matrix_test
+./build/matrix_test
+./build/matrix_test data
+~~~
+
 ## 许可与引用
 
 [SuiteSparse 的许可说明](https://sparse.tamu.edu/about) 明确矩阵按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 发布。再分发时应保留作者、来源、文件头中的专门引用和许可信息，标明做过的更改，不额外限制接收者按许可使用。若发布修改后的矩阵，另取文件名和矩阵名并描述改动。
