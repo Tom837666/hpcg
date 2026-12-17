@@ -87,4 +87,13 @@ panel16_rows 和 panel4_rows 记录跨行向量化覆盖的行数。gather_rows 
 
 计算量 2 × nnz。假定 CSR、x、y 各遍历一次，逻辑字节 B = 12 × nnz + 4 × (行数+1) + 8 × (列数+行数)。有效 GB/s = B / (ms × 10⁶)。算术强度 I = 2 × nnz / B。经验 Roofline = min(FMA 吞吐, triad 带宽 × I)。这里的逻辑字节并非硬件实际流量。缓存命中和跨行复用会改变物理访问量，不能据此声称突破 DRAM 峰值。若计入建表，重复 R 次的估算时间为 plan_us / 1000 + R × median_ms。
 
-结果目录可独立重新汇总，例如 python scripts/summarize.py runs/某次目录。请勿把早期 Python 小实验与本次 C++ 数据混算。
+### 只读核对实验结果
+
+`run.py` 会在收集结果后自动汇总。另行验收已有结果时，可以让脚本从原始计时重新计算，并与归档的 `summary.csv` 和正式实验的 `peaks.csv` 比对。检查模式不会写文件。文件名、各列、计时批次、试次、矩阵尺寸、线程数和计划标志须与本工程的实验格式一致。每个校准样本都必须为正且有限。快测、正式测量均可选择是否启用 HPCG。
+
+~~~sh
+python scripts/summarize.py runs/某次目录 --check
+python tests/test_summary.py -v
+~~~
+
+去掉 `--check` 可重新生成汇总。所有输入和派生数值通过检查后，脚本才会替换已有表格。发现无效记录时，请先核对原始 CSV 和 `environment.json`，保留问题副本并重新测量。校验能发现记录不完整、参数混入和统计不一致，无法证明记录的来源。请勿把早期 Python 小实验与本次 C++ 数据混算。
