@@ -60,6 +60,10 @@ panel16_rows 和 panel4_rows 记录跨行向量化覆盖的行数。gather_rows 
 | scripts/fetch_matrices.py | 双重 SHA-256 检查，来源和许可见 [MATRICES.md](MATRICES.md) |
 | scripts/summarize.py | 检查实验网格、汇总中位数、四分位数及带宽 |
 
+### 单独观察向量访问局部性
+
+运行 `python experiments/locality.py` 可在保持每个乘加操作数不变的条件下，同时重排列号和输入向量。实验分别比较标量和 AVX2 内核，逐位核验两种布局的输出，并独立统计每 256 行覆盖的 64 字节逻辑块。[实验原理、不同置换的复测方法和读数限制](experiments/LOCALITY.md)。
+
 ### 比较策略
 
 - rows 是同线程等行标量基线。nnz 通过 CSR 行指针对累计非零元目标做二分定位。每行始终由一个线程写回。
