@@ -33,12 +33,27 @@ python run.py
 
 默认写到 runs 下的时间戳目录，旧数据不会被覆盖。可用 --out 指定一个尚不存在的结果目录。指定 --data 可复用已下载的 .mtx 或 .tar.gz。每次正式实验会验证数据哈希。启用 --hpcg 时需要访问 GitHub，后续复用 build/hpcg 下的干净副本。运行时请保持机器空闲，避免同时启动多个基准测试。在非 12 线程平台上，最后一组可能超额订阅。
 
+## 直接查看每个线程的工作量
+
+在 main 根目录执行以下命令。第一条只生成 9 种合成矩阵与 64³ 网格，按 1、2、4、6、12 个线程输出 50 个执行计划。无需联网或准备输入文件。第二条额外读取已下载的两份 SuiteSparse 原始 .mtx，按 [MATRICES.md](MATRICES.md) 校验 SHA-256 后输出 60 个计划。已有同名 CSV 会保留。
+
+~~~sh
+python explain.py
+python explain.py --data data --out runs/plans-with-real-inputs.csv
+python tests/test_explain.py
+~~~
+
+终端展示六线程结果，CSV 保存全部五档。equal_row_nnz 和 adaptive_nnz 依次记录等行分区、自适应分区中各线程的非零元数。ρ 是最大工作量与平均值之比。六线程下，长行集中且每行平均 4 项的合成矩阵，ρ 从 3.25 降到约 1.00。
+
+panel16_rows 和 panel4_rows 记录跨行向量化覆盖的行数。gather_rows 计入至少使用一次行内 gather 的行，scalar_only_rows 计入其余全程标量的行。四项相加等于输出总行数。六线程网格中 245,756 行采用跨行复用，16,388 行用标量计算。该程序来自本仓库 [course/hpcg 的计划检查工具](https://github.com/Tom837666/spmv-core/tree/1fa1c11369265df70adebc51f00e50954a267f33/course-spmv)，在计时程序之外检查执行计划。耗时和加速比仍由 run.py 测量。
+
 ## 程序与实验
 
 | 路径 | 作用 |
 |---|---|
 | src/matrix.hpp | 校验及读取 Matrix Market 坐标，生成合成矩阵与 27 点模板 |
 | src/kernels.hpp | 生成线程分区，完成标量、AVX2 gather 及多行复用 |
+| explain.py 和 src/plan_stats.cpp | 离线核对分区负载、跨行复用与行内向量化覆盖率 |
 | src/bench.cpp | 检查线程数和数值结果，交替顺序计时，包含可选上游对照 |
 | src/calibrate.cpp | 测量大数组 triad 带宽和双精度 FMA 吞吐 |
 | tests/ | 输入、异常、空行、长行、非整宽尾部与近似重复行测试 |
