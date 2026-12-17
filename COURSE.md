@@ -33,6 +33,14 @@ python course-spmv/run.py --hpcg
 
 [环境检查](course-spmv/preflight.py) 以基础指令集临时编译探测程序，仅读取原始输入，不下载文件，不更改系统设置。
 
+## 报告版本与扩展版本
+
+九轮统计的最后一次测量来自 [070318d](https://github.com/Tom837666/hpcg/commit/070318d253d137bb5b9bb5247ebf8e3c31aa50e8)。该提交记录合并后的参考源码和完整开发历史。后续增加环境检查和[独立建表实验](course-spmv/studies/reuse)，两套计时分开保存。若要查看报告提交中的文件，可运行 git show 070318d:course-spmv/src/kernels.hpp。下列命令可检查主实验的实现是否保持一致，正常时没有输出。
+
+~~~sh
+git diff --exit-code 070318d HEAD -- src course-spmv/src course-spmv/inputs course-spmv/run.py course-spmv/check.py course-spmv/scripts
+~~~
+
 ## 代码边界与历史
 
 - 这个分支保留了 HPCG 上游 [114602d](https://github.com/hpcg-benchmark/hpcg/tree/114602d458d1034faa52b71e4c15aba9b3a17698) 和 [独立课设工程](https://github.com/Tom837666/spmv-core) 的提交历史。运行脚本会核对原版 src 的 Git 树和工作区。上游 [BSD 许可](LICENSE) 和矩阵的 [CC BY 4.0 引用](course-spmv/MATRICES.md) 随代码保存。

@@ -12,6 +12,15 @@ python course-spmv/run.py --hpcg
 
 第一条命令检查环境与输入，第二条运行回归测试，第三条开始计时。环境为 x86-64、AVX2、FMA、Git、Python 3.9+ 和支持 OpenMP 的 g++。若只想快速检查数值和运行路径，可用 python course-spmv/run.py --quick --hpcg。
 
+## 怎么判断是否值得建表
+
+[报告版 070318d](https://github.com/Tom837666/hpcg/tree/070318d253d137bb5b9bb5247ebf8e3c31aa50e8) 的主内核、计时和输入保持原样。新增的[独立对照实验](course-spmv/studies/reuse)将一次建表和 1、10、50 次乘法一起计时，比较固定门槛、按复用次数调整门槛、强制全扫和等行标量。另将原策略重复测量作为噪声对照。
+
+~~~sh
+python course-spmv/studies/reuse/test_study.py
+python course-spmv/studies/reuse/study.py --quick
+~~~
+
 ## 原始 HPCG 项目说明
 
 ########################################################
